@@ -27,6 +27,8 @@ TypeScript on Node, no runtime dependencies.
 - **Evaluate** the whole pipeline against a labelled dataset and print retrieval precision@k,
   recall@k, MRR, nDCG@k, answer faithfulness, citation accuracy, reference overlap and abstention
   accuracy.
+- **Compare** configurations: `sweep` runs the same evaluation across a grid of k, MMR and chunk
+  sizes and prints the numbers side by side, so a change is judged against the alternatives.
 - **Serve** the same pipeline over HTTP: `POST /query`, `POST /ingest`, `GET /health`.
 
 ## Install and run
@@ -44,6 +46,9 @@ node dist/src/cli.js ask "How long do I have to submit an expense claim?" --inde
 
 # score the pipeline against the labelled questions
 node dist/src/cli.js eval --corpus data/corpus --dataset data/eval/questions.jsonl --k 3
+
+# score several configurations at once
+node dist/src/cli.js sweep --corpus data/corpus --dataset data/eval/questions.jsonl
 
 # serve it
 node dist/src/cli.js serve --index .rag/index.json --port 8080
@@ -84,6 +89,19 @@ Abstention: rate 0.083, correct 1
 | citation accuracy | Share of cited chunks that belong to a labelled relevant document. |
 | reference overlap | Share of the reference answer's content words that appear in the answer. |
 | correct abstention | The question was answerable and got an answer, or was unanswerable and got a refusal. |
+
+`sweep` produces that comparison in one command. It takes comma-separated lists for `--k`,
+`--mmr` (`none` for plain similarity) and `--chunk-words`, and evaluates every combination:
+
+```
+$ node dist/src/cli.js sweep --corpus data/corpus --dataset data/eval/questions.jsonl
+3 configurations over 12 questions, embedder=hashing
+
+k    mmr    chunk   P@k    R@k    MRR    nDCG   faith  cite   overlap  abstain
+1    -      110     1.00   1.00   1.00   1.00   1.00   1.00   0.93     1.00
+3    -      110     0.61   1.00   1.00   1.00   1.00   1.00   0.93     1.00
+5    -      110     0.42   1.00   1.00   1.00   0.93   0.96   0.93     1.00
+```
 
 The numbers move with the configuration, which is the reason for having them:
 

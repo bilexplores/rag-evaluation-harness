@@ -6,6 +6,7 @@ import { loadCorpus } from './corpus/loader.js';
 import { createEmbedder, type EmbedderOptions } from './embeddings/index.js';
 import { loadDataset } from './eval/dataset.js';
 import { formatReport, runEvaluation } from './eval/runner.js';
+import { formatSweep, runSweep } from './eval/sweep.js';
 import { buildIndex } from './indexer.js';
 import { Retriever } from './retrieval.js';
 import { createApp } from './server.js';
@@ -17,15 +18,17 @@ Usage:
   rag-evaluation-harness ingest --corpus <dir> --index <file> [options]
   rag-evaluation-harness ask "<question>" --index <file> [options]
   rag-evaluation-harness eval --corpus <dir> --dataset <file> [options]
+  rag-evaluation-harness sweep --corpus <dir> --dataset <file> [options]
   rag-evaluation-harness serve --index <file> [options]
 
 Options:
   --index <file>        Index file to write or read (default .rag/index.json).
   --corpus <dir>        Directory of .md/.txt documents.
   --dataset <file>      Labelled questions, one JSON object per line.
-  --k <n>               Chunks to retrieve (default 3).
-  --mmr <0..1>          Re-rank with maximal marginal relevance.
-  --chunk-words <n>     Words per chunk (default 110).
+  --k <n>               Chunks to retrieve (default 3). For sweep: a comma list to compare.
+  --mmr <0..1>          Re-rank with maximal marginal relevance. For sweep: a comma list,
+                        where "none" keeps plain similarity (default none).
+  --chunk-words <n>     Words per chunk (default 110). For sweep: a comma list to compare.
   --overlap-words <n>   Words of overlap between chunks (default 20).
   --embedder <name>     hashing (default, offline) or openai (needs OPENAI_API_KEY).
   --answerer <name>     extractive (default) or openai (needs OPENAI_API_KEY).
@@ -75,6 +78,31 @@ function flagNumber(args: Args, name: string): number | undefined {
   if (value === undefined) return undefined;
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) throw new Error(`--${name} must be a number`);
+  return parsed;
+}
+
+function flagNumberList(args: Args, name: string, fallback: number[]): number[] {
+  const value = flagString(args, name);
+  if (value === undefined) return fallback;
+  const parsed = value.split(',').map((part) => Number(part.trim()));
+  if (parsed.length === 0 || parsed.some((number) => !Number.isFinite(number) || number <= 0)) {
+    throw new Error(`--${name} expects a comma-separated list of positive numbers, not "${value}"`);
+  }
+  return parsed;
+}
+
+function flagMmrList(args: Args, fallback: (number | null)[]): (number | null)[] {
+  const value = flagString(args, 'mmr');
+  if (value === undefined) return fallback;
+  const parsed = value.split(',').map((part) => {
+    const token = part.trim();
+    if (token === 'none' || token === '') return null;
+    const lambda = Number(token);
+    if (!Number.isFinite(lambda) || lambda < 0 || lambda > 1) {
+      throw new Error(`--mmr expects numbers between 0 and 1 or "none", not "${token}"`);
+    }
+    return lambda;
+  });
   return parsed;
 }
 
@@ -160,6 +188,30 @@ async function commandEval(args: Args): Promise<void> {
   process.stdout.write(`${formatReport(report)}\n`);
 }
 
+async function commandSweep(args: Args): Promise<void> {
+  const corpus = flagString(args, 'corpus');
+  const dataset = flagString(args, 'dataset');
+  if (!corpus || !dataset) throw new Error('sweep needs --corpus and --dataset');
+  const documents = await loadCorpus(corpus);
+  const questions = await loadDataset(dataset);
+  const rows = await runSweep({
+    documents,
+    questions,
+    embedder: embedderFrom(args),
+    ks: flagNumberList(args, 'k', [1, 3, 5]),
+    mmrLambdas: flagMmrList(args, [null]),
+    chunkWordSizes: flagNumberList(args, 'chunk-words', [110]),
+    overlapWords: flagNumber(args, 'overlap-words'),
+    answerOptions: { provider: (flagString(args, 'answerer') as 'extractive' | 'openai') ?? 'extractive' },
+  });
+
+  if (args.flags.has('json')) {
+    process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
+    return;
+  }
+  process.stdout.write(`${formatSweep(rows)}\n`);
+}
+
 async function commandServe(args: Args): Promise<void> {
   const index = flagString(args, 'index') ?? '.rag/index.json';
   const store = await VectorStore.load(index);
@@ -186,6 +238,9 @@ async function main(): Promise<void> {
       break;
     case 'eval':
       await commandEval(args);
+      break;
+    case 'sweep':
+      await commandSweep(args);
       break;
     case 'serve':
       await commandServe(args);
