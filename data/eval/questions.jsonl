@@ -1,0 +1,12 @@
+{"id":"q01","question":"How long do I have to submit an expense claim?","relevantDocs":["expenses"],"reference":"Submit an expense claim within 30 days of the purchase."}
+{"id":"q02","question":"Who has to approve an expense above 500 EUR?","relevantDocs":["expenses"],"reference":"Anything above 500 EUR also needs the finance director."}
+{"id":"q03","question":"How quickly must a P1 incident be acknowledged?","relevantDocs":["oncall"],"reference":"A P1 incident must be acknowledged within 5 minutes."}
+{"id":"q04","question":"How do I get access to a production database?","relevantDocs":["security"],"reference":"Production database access requires a break-glass request approved by the security team, is time-limited to 4 hours, and is logged."}
+{"id":"q05","question":"When does the deployment freeze start and end?","relevantDocs":["deployment"],"reference":"There is a deployment freeze from Friday 14:00 until Monday 09:00."}
+{"id":"q06","question":"What is the learning budget per year?","relevantDocs":["onboarding"],"reference":"Every employee has a learning budget of 1,000 EUR per calendar year."}
+{"id":"q07","question":"Can I book business class for a flight?","relevantDocs":["travel"],"reference":"Business class needs director approval and is only for flights longer than 10 hours."}
+{"id":"q08","question":"What should I do if my laptop is lost or stolen?","relevantDocs":["security"],"reference":"Report a lost or stolen laptop within 1 hour to security@northwind.example and to your manager."}
+{"id":"q09","question":"When is the weekly all-hands meeting?","relevantDocs":["onboarding"],"reference":"The weekly all-hands is on Thursday at 16:00 CET."}
+{"id":"q10","question":"Who owns the incident review and when is it due?","relevantDocs":["oncall"],"reference":"The on-call lead owns the incident review. It must be written within 5 working days of the incident."}
+{"id":"q11","question":"What is the hotel cap per night in Europe?","relevantDocs":["travel"],"reference":"The hotel cap is 180 EUR per night in Europe."}
+{"id":"q12","question":"What is the capital of France?","relevantDocs":[],"answerable":false}
