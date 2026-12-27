@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+import { readFile, writeFile } from 'node:fs/promises';
+import { answerQuestion } from './answer/index.js';
+import { verifyAnswer } from './answer/verifier.js';
+import { loadCorpus } from './corpus/loader.js';
+import { createEmbedder, type EmbedderOptions } from './embeddings/index.js';
+import { loadDataset } from './eval/dataset.js';
+import { formatReport, runEvaluation } from './eval/runner.js';
+import { buildIndex } from './indexer.js';
+import { Retriever } from './retrieval.js';
+import { createApp } from './server.js';
+import { VectorStore } from './store/vector-store.js';
+
+const USAGE = `rag-eval - retrieve from your documents and measure how well it works
+
+Usage:
+  rag-eval ingest --corpus <dir> --index <file> [options]
+  rag-eval ask "<question>" --index <file> [options]
+  rag-eval eval --corpus <dir> --dataset <file> [options]
+  rag-eval serve --index <file> [options]
+
+Options:
+  --index <file>        Index file to write or read (default .rag/index.json).
+  --corpus <dir>        Directory of .md/.txt documents.
+  --dataset <file>      Labelled questions, one JSON object per line.
+  --k <n>               Chunks to retrieve (default 3).
+  --mmr <0..1>          Re-rank with maximal marginal relevance.
+  --chunk-words <n>     Words per chunk (default 110).
+  --overlap-words <n>   Words of overlap between chunks (default 20).
+  --embedder <name>     hashing (default, offline) or openai (needs OPENAI_API_KEY).
+  --answerer <name>     extractive (default) or openai (needs OPENAI_API_KEY).
+  --port <n>            Port for serve (default 8080).
+  --json [file]         Print JSON, or write the evaluation report to a file.
+  --help                Show this text.
+`;
+
+interface Args {
+  command?: string;
+  positional: string[];
+  flags: Map<string, string | true>;
+}
+
+function parseArgs(argv: string[]): Args {
+  const args: Args = { positional: [], flags: new Map() };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith('--')) {
+      const [name, inline] = arg.slice(2).split('=');
+      if (inline !== undefined) {
+        args.flags.set(name, inline);
+        continue;
+      }
+      const next = argv[i + 1];
+      if (next && !next.startsWith('--')) {
+        args.flags.set(name, next);
+        i++;
+      } else {
+        args.flags.set(name, true);
+      }
+      continue;
+    }
+    if (!args.command) args.command = arg;
+    else args.positional.push(arg);
+  }
+  return args;
+}
+
+function flagString(args: Args, name: string): string | undefined {
+  const value = args.flags.get(name);
+  return typeof value === 'string' ? value : undefined;
+}
+
+function flagNumber(args: Args, name: string): number | undefined {
+  const value = flagString(args, name);
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) throw new Error(`--${name} must be a number`);
+  return parsed;
+}
+
+function embedderFrom(args: Args) {
+  const options: EmbedderOptions = {
+    provider: flagString(args, 'embedder') ?? 'hashing',
+  };
+  return createEmbedder(options);
+}
+
+async function commandIngest(args: Args): Promise<void> {
+  const corpus = flagString(args, 'corpus');
+  if (!corpus) throw new Error('ingest needs --corpus');
+  const index = flagString(args, 'index') ?? '.rag/index.json';
+  const documents = await loadCorpus(corpus);
+  if (documents.length === 0) throw new Error(`no .md or .txt files in ${corpus}`);
+  const embedder = embedderFrom(args);
+  const { store, chunks } = await buildIndex(documents, embedder, {
+    maxWords: flagNumber(args, 'chunk-words'),
+    overlapWords: flagNumber(args, 'overlap-words'),
+  });
+  await store.save(index);
+  process.stdout.write(`Indexed ${documents.length} documents into ${chunks.length} chunks with ${embedder.name}; wrote ${index}\n`);
+}
+
+async function commandAsk(args: Args): Promise<void> {
+  const question = args.positional.join(' ').trim();
+  if (!question) throw new Error('ask needs a question');
+  const index = flagString(args, 'index') ?? '.rag/index.json';
+  const store = await VectorStore.load(index);
+  const embedder = embedderFrom(args);
+  if (embedder.dimensions !== store.dimensions) {
+    throw new Error(`the index was built with ${store.dimensions}-dimensional vectors but ${embedder.name} produces ${embedder.dimensions}`);
+  }
+  const retriever = new Retriever(store, embedder);
+  const retrieved = await retriever.retrieve(question, { k: flagNumber(args, 'k') ?? 3, mmrLambda: flagNumber(args, 'mmr') });
+  const answer = await answerQuestion(question, retrieved, { provider: (flagString(args, 'answerer') as 'extractive' | 'openai') ?? 'extractive' });
+  const faithfulness = verifyAnswer(answer, retrieved);
+
+  if (args.flags.has('json')) {
+    process.stdout.write(`${JSON.stringify({ question, answer, faithfulness }, null, 2)}\n`);
+    return;
+  }
+  process.stdout.write(`${answer.text}\n\n`);
+  if (answer.citations.length > 0) {
+    process.stdout.write('Sources:\n');
+    for (const citation of answer.citations) {
+      process.stdout.write(`  [${citation.marker}] ${citation.docTitle} (${citation.chunkId})\n`);
+    }
+  }
+  process.stdout.write(`\nRetrieved: ${retrieved.map((scored) => `${scored.chunk.id} ${scored.score.toFixed(2)}`).join(', ')}\n`);
+  process.stdout.write(`Faithfulness of this answer: ${faithfulness.faithfulness.toFixed(2)}\n`);
+}
+
+async function commandEval(args: Args): Promise<void> {
+  const corpus = flagString(args, 'corpus');
+  const dataset = flagString(args, 'dataset');
+  if (!corpus || !dataset) throw new Error('eval needs --corpus and --dataset');
+  const documents = await loadCorpus(corpus);
+  const questions = await loadDataset(dataset);
+  const embedder = embedderFrom(args);
+  const report = await runEvaluation({
+    documents,
+    questions,
+    embedder,
+    k: flagNumber(args, 'k') ?? 3,
+    mmrLambda: flagNumber(args, 'mmr'),
+    chunkOptions: { maxWords: flagNumber(args, 'chunk-words'), overlapWords: flagNumber(args, 'overlap-words') },
+    answerOptions: { provider: (flagString(args, 'answerer') as 'extractive' | 'openai') ?? 'extractive' },
+  });
+
+  const jsonTarget = flagString(args, 'json');
+  if (args.flags.has('json')) {
+    const serialized = `${JSON.stringify(report, null, 2)}\n`;
+    if (jsonTarget) {
+      await writeFile(jsonTarget, serialized, 'utf8');
+      process.stdout.write(formatReport(report) + `\n\nReport written to ${jsonTarget}\n`);
+    } else {
+      process.stdout.write(serialized);
+    }
+    return;
+  }
+  process.stdout.write(`${formatReport(report)}\n`);
+}
+
+async function commandServe(args: Args): Promise<void> {
+  const index = flagString(args, 'index') ?? '.rag/index.json';
+  const store = await VectorStore.load(index);
+  const embedder = embedderFrom(args);
+  const port = flagNumber(args, 'port') ?? 8080;
+  const server = createApp({ store, embedder, k: flagNumber(args, 'k') ?? 3 });
+  server.listen(port, () => {
+    process.stdout.write(`rag-eval listening on http://localhost:${port} (${store.size} chunks)\n`);
+  });
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
+  if (!args.command || args.flags.has('help') || args.command === 'help') {
+    process.stdout.write(USAGE);
+    return;
+  }
+  switch (args.command) {
+    case 'ingest':
+      await commandIngest(args);
+      break;
+    case 'ask':
+      await commandAsk(args);
+      break;
+    case 'eval':
+      await commandEval(args);
+      break;
+    case 'serve':
+      await commandServe(args);
+      break;
+    default:
+      process.stderr.write(`Unknown command "${args.command}"\n\n${USAGE}`);
+      process.exit(2);
+  }
+}
+
+// A closed pipe (for example `rag-eval ask ... | head`) is not an error worth a stack trace.
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') process.exit(0);
+  throw error;
+});
+
+main().catch((error: unknown) => {
+  process.stderr.write(`rag-eval failed: ${(error as Error).message}\n`);
+  process.exit(1);
+});
