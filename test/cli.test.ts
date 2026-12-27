@@ -14,7 +14,7 @@ function run(args: string[]): { status: number | null; stdout: string; stderr: s
 test('the CLI prints usage', () => {
   const result = run(['--help']);
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /rag-eval ingest/);
+  assert.match(result.stdout, /rag-evaluation-harness ingest/);
 });
 
 test('an unknown command exits with status 2', () => {
@@ -24,7 +24,7 @@ test('an unknown command exits with status 2', () => {
 });
 
 test('ingest, ask and eval work end to end', async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'rag-eval-cli-'));
+  const directory = await mkdtemp(path.join(tmpdir(), 'rag-evaluation-harness-cli-'));
   const index = path.join(directory, 'index.json');
   try {
     const ingest = run(['ingest', '--corpus', CORPUS_DIR, '--index', index]);
@@ -49,5 +49,5 @@ test('ingest, ask and eval work end to end', async () => {
 test('ask without an index explains what is missing', () => {
   const result = run(['ask', 'anything', '--index', '/nonexistent/index.json']);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /rag-eval failed/);
+  assert.match(result.stderr, /rag-evaluation-harness failed/);
 });

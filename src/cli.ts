@@ -11,13 +11,13 @@ import { Retriever } from './retrieval.js';
 import { createApp } from './server.js';
 import { VectorStore } from './store/vector-store.js';
 
-const USAGE = `rag-eval - retrieve from your documents and measure how well it works
+const USAGE = `rag-evaluation-harness - retrieve from your documents and measure how well it works
 
 Usage:
-  rag-eval ingest --corpus <dir> --index <file> [options]
-  rag-eval ask "<question>" --index <file> [options]
-  rag-eval eval --corpus <dir> --dataset <file> [options]
-  rag-eval serve --index <file> [options]
+  rag-evaluation-harness ingest --corpus <dir> --index <file> [options]
+  rag-evaluation-harness ask "<question>" --index <file> [options]
+  rag-evaluation-harness eval --corpus <dir> --dataset <file> [options]
+  rag-evaluation-harness serve --index <file> [options]
 
 Options:
   --index <file>        Index file to write or read (default .rag/index.json).
@@ -167,7 +167,7 @@ async function commandServe(args: Args): Promise<void> {
   const port = flagNumber(args, 'port') ?? 8080;
   const server = createApp({ store, embedder, k: flagNumber(args, 'k') ?? 3 });
   server.listen(port, () => {
-    process.stdout.write(`rag-eval listening on http://localhost:${port} (${store.size} chunks)\n`);
+    process.stdout.write(`rag-evaluation-harness listening on http://localhost:${port} (${store.size} chunks)\n`);
   });
 }
 
@@ -196,13 +196,13 @@ async function main(): Promise<void> {
   }
 }
 
-// A closed pipe (for example `rag-eval ask ... | head`) is not an error worth a stack trace.
+// A closed pipe (for example `rag-evaluation-harness ask ... | head`) is not an error worth a stack trace.
 process.stdout.on('error', (error: NodeJS.ErrnoException) => {
   if (error.code === 'EPIPE') process.exit(0);
   throw error;
 });
 
 main().catch((error: unknown) => {
-  process.stderr.write(`rag-eval failed: ${(error as Error).message}\n`);
+  process.stderr.write(`rag-evaluation-harness failed: ${(error as Error).message}\n`);
   process.exit(1);
 });

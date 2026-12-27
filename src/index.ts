@@ -1,4 +1,4 @@
-/** rag-eval: a retrieval service and the harness that scores it. */
+/** rag-evaluation-harness: a retrieval service and the harness that scores it. */
 
 export type {
   Answer,

@@ -1,4 +1,4 @@
-# rag-eval
+# rag-evaluation-harness
 
 A small retrieval-augmented answering service, and a harness that scores it. Ingestion, chunking,
 embedding, retrieval and a grounded answer on one side; precision, recall and answer faithfulness

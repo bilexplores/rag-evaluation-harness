@@ -47,7 +47,7 @@ test('wrong vector sizes are rejected', () => {
 });
 
 test('an index survives a save and load', async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'rag-eval-'));
+  const directory = await mkdtemp(path.join(tmpdir(), 'rag-evaluation-harness-'));
   try {
     const store = new VectorStore(2, 'test-embedder');
     store.add([chunk('a#0', 'alpha')], [[1, 0]]);

@@ -1,5 +1,5 @@
 {
-  "name": "rag-eval",
+  "name": "rag-evaluation-harness",
   "version": "0.1.0",
   "description": "A small retrieval-augmented answering service with an evaluation harness that reports retrieval precision and answer faithfulness.",
   "license": "MIT",
@@ -8,7 +8,7 @@
     "node": ">=20"
   },
   "bin": {
-    "rag-eval": "./dist/src/cli.js"
+    "rag-evaluation-harness": "./dist/src/cli.js"
   },
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
