@@ -70,3 +70,21 @@ test('sweep rejects an MMR value outside 0..1', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /--mmr expects numbers between 0 and 1/);
 });
+
+test('eval exits 3 when a floor is missed', () => {
+  const result = run(['eval', '--corpus', CORPUS_DIR, '--dataset', DATASET, '--fail-under', 'precision=0.9']);
+  assert.equal(result.status, 3);
+  assert.match(result.stderr, /precision \d\.\d\d is below the floor 0\.90/);
+  assert.match(result.stdout, /Retrieval: precision@3/);
+});
+
+test('eval passes the gate when the floor is met', () => {
+  const result = run(['eval', '--corpus', CORPUS_DIR, '--dataset', DATASET, '--fail-under', 'precision=0.5']);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('eval rejects a gate metric it does not know', () => {
+  const result = run(['eval', '--corpus', CORPUS_DIR, '--dataset', DATASET, '--fail-under', 'precison=0.5']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /does not know the metric "precison"/);
+});

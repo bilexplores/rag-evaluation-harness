@@ -103,6 +103,21 @@ k    mmr    chunk   P@k    R@k    MRR    nDCG   faith  cite   overlap  abstain
 5    -      110     0.42   1.00   1.00   1.00   0.93   0.96   0.93     1.00
 ```
 
+## Gating a change
+
+`eval` can fail a build when the numbers drop below floors you set:
+
+```bash
+node dist/src/cli.js eval --corpus data/corpus --dataset data/eval/questions.jsonl \
+  --fail-under precision=0.55,faithfulness=1
+```
+
+The report is printed either way, and a missed floor exits 3 with a line naming the metric, the
+value it got and the floor it missed. That is the difference between a number someone reads and a
+regression someone notices. Floors are available for `precision`, `recall`, `mrr`, `ndcg`,
+`faithfulness`, `citation`, `overlap` and `correct-abstention`; an unknown metric is an error
+rather than a floor that silently checks nothing.
+
 The numbers move with the configuration, which is the reason for having them:
 
 | Configuration | precision@k | faithfulness |

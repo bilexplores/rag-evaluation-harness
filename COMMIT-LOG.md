@@ -3,3 +3,4 @@
 One line per day: date, commit subject, and why it was worth doing.
 
 - 2026-12-27 feat(eval): add a sweep command to compare configurations — the comparison table in the README was produced by hand, one command per row.
+- 2026-12-28 feat(eval): add --fail-under so a drop below a metric floor fails the run — the numbers were readable but nothing could act on them.

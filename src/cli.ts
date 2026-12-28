@@ -6,6 +6,7 @@ import { loadCorpus } from './corpus/loader.js';
 import { createEmbedder, type EmbedderOptions } from './embeddings/index.js';
 import { loadDataset } from './eval/dataset.js';
 import { formatReport, runEvaluation } from './eval/runner.js';
+import { checkFloors, formatGateFailures, parseFloors, type MetricFloor } from './eval/gate.js';
 import { formatSweep, runSweep } from './eval/sweep.js';
 import { buildIndex } from './indexer.js';
 import { Retriever } from './retrieval.js';
@@ -34,6 +35,9 @@ Options:
   --answerer <name>     extractive (default) or openai (needs OPENAI_API_KEY).
   --port <n>            Port for serve (default 8080).
   --json [file]         Print JSON, or write the evaluation report to a file.
+  --fail-under <spec>   Exit 3 unless the evaluation reaches the floors in <spec>, for example
+                        precision=0.55,faithfulness=1. Metrics: precision, recall, mrr, ndcg,
+                        faithfulness, citation, overlap, correct-abstention.
   --help                Show this text.
 `;
 
@@ -164,6 +168,7 @@ async function commandEval(args: Args): Promise<void> {
   const documents = await loadCorpus(corpus);
   const questions = await loadDataset(dataset);
   const embedder = embedderFrom(args);
+  const floors = args.flags.has('fail-under') ? parseFloors(flagString(args, 'fail-under') ?? '') : [];
   const report = await runEvaluation({
     documents,
     questions,
@@ -183,9 +188,20 @@ async function commandEval(args: Args): Promise<void> {
     } else {
       process.stdout.write(serialized);
     }
+    applyGate(report, floors);
     return;
   }
   process.stdout.write(`${formatReport(report)}\n`);
+  applyGate(report, floors);
+}
+
+/** Print every missed floor and make the process exit 3, without hiding the report. */
+function applyGate(report: Awaited<ReturnType<typeof runEvaluation>>, floors: MetricFloor[]): void {
+  if (floors.length === 0) return;
+  const failures = checkFloors(report, floors);
+  if (failures.length === 0) return;
+  process.stderr.write(`${formatGateFailures(failures)}`);
+  process.exitCode = 3;
 }
 
 async function commandSweep(args: Args): Promise<void> {
