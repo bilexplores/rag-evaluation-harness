@@ -1,5 +1,7 @@
 # rag-evaluation-harness
 
+[![CI](https://github.com/bilexplores/rag-evaluation-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/bilexplores/rag-evaluation-harness/actions/workflows/ci.yml)
+
 A small retrieval-augmented answering service, and a harness that scores it. Ingestion, chunking,
 embedding, retrieval and a grounded answer on one side; precision, recall and answer faithfulness
 as numbers on the other.
@@ -113,7 +115,9 @@ node dist/src/cli.js eval --corpus data/corpus --dataset data/eval/questions.jso
 ```
 
 The report is printed either way, and a missed floor exits 3 with a line naming the metric, the
-value it got and the floor it missed. That is the difference between a number someone reads and a
+value it got and the floor it missed. CI runs exactly that command against the sample corpus on
+Node 20 and 22, so a change that makes the sample pipeline worse fails the build instead of
+waiting to be noticed. That is the difference between a number someone reads and a
 regression someone notices. Floors are available for `precision`, `recall`, `mrr`, `ndcg`,
 `faithfulness`, `citation`, `overlap` and `correct-abstention`; an unknown metric is an error
 rather than a floor that silently checks nothing.
