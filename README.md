@@ -31,7 +31,8 @@ TypeScript on Node, no runtime dependencies.
   accuracy.
 - **Compare** configurations: `sweep` runs the same evaluation across a grid of k, MMR and chunk
   sizes and prints the numbers side by side, so a change is judged against the alternatives.
-- **Serve** the same pipeline over HTTP: `POST /query`, `POST /ingest`, `GET /health`.
+- **Serve** the same pipeline over HTTP: `POST /query`, `POST /ingest`, `GET /health`. An ingest
+  writes the index back to disk, and the response says whether it did.
 
 ## Install and run
 
@@ -52,7 +53,7 @@ node dist/src/cli.js eval --corpus data/corpus --dataset data/eval/questions.jso
 # score several configurations at once
 node dist/src/cli.js sweep --corpus data/corpus --dataset data/eval/questions.jsonl
 
-# serve it
+# serve it; POST /ingest adds documents and writes them back to the index file
 node dist/src/cli.js serve --index .rag/index.json --port 8080
 ```
 

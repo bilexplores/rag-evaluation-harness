@@ -233,9 +233,16 @@ async function commandServe(args: Args): Promise<void> {
   const store = await VectorStore.load(index);
   const embedder = embedderFrom(args);
   const port = flagNumber(args, 'port') ?? 8080;
-  const server = createApp({ store, embedder, k: flagNumber(args, 'k') ?? 3 });
+  const server = createApp({
+    store,
+    embedder,
+    k: flagNumber(args, 'k') ?? 3,
+    persistIndex: () => store.save(index),
+  });
   server.listen(port, () => {
-    process.stdout.write(`rag-evaluation-harness listening on http://localhost:${port} (${store.size} chunks)\n`);
+    process.stdout.write(
+    `rag-evaluation-harness listening on http://localhost:${port} (${store.size} chunks, index ${index})\n`,
+  );
   });
 }
 

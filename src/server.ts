@@ -13,6 +13,12 @@ export interface AppOptions {
   chunkOptions?: ChunkOptions;
   /** Default number of chunks to retrieve. */
   k?: number;
+  /**
+   * Called after a successful POST /ingest so the caller can write the index back. Without it
+   * ingested documents live only in memory and are lost on restart, which is why the response
+   * reports whether they were persisted.
+   */
+  persistIndex?: () => Promise<void>;
 }
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -114,7 +120,24 @@ export function createApp(options: AppOptions): Server {
         const chunks = chunkDocuments(documents, options.chunkOptions ?? {});
         const vectors = await options.embedder.embed(chunks.map(embeddingText));
         options.store.add(chunks, vectors);
-        send(200, { documents: documents.length, chunks: chunks.length, totalChunks: options.store.size });
+        let persisted = false;
+        if (options.persistIndex) {
+          try {
+            await options.persistIndex();
+            persisted = true;
+          } catch (error) {
+            throw new HttpError(
+              500,
+              `the documents were added in memory but the index could not be written: ${(error as Error).message}`,
+            );
+          }
+        }
+        send(200, {
+          documents: documents.length,
+          chunks: chunks.length,
+          totalChunks: options.store.size,
+          persisted,
+        });
         return;
       }
 
