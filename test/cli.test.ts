@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CLI, CORPUS_DIR, DATASET } from './helpers.js';
@@ -87,4 +87,40 @@ test('eval rejects a gate metric it does not know', () => {
   const result = run(['eval', '--corpus', CORPUS_DIR, '--dataset', DATASET, '--fail-under', 'precison=0.5']);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /does not know the metric "precison"/);
+});
+
+test('compare prints the change between two reports and gates on a drop', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'rag-evaluation-harness-compare-'));
+  const baseline = path.join(directory, 'baseline.json');
+  const current = path.join(directory, 'current.json');
+  try {
+    assert.equal(run(['eval', '--corpus', CORPUS_DIR, '--dataset', DATASET, '--k', '1', '--json', baseline]).status, 0);
+    assert.equal(run(['eval', '--corpus', CORPUS_DIR, '--dataset', DATASET, '--k', '3', '--json', current]).status, 0);
+
+    const plain = run(['compare', '--baseline', baseline, '--current', current]);
+    assert.equal(plain.status, 0, plain.stderr);
+    assert.match(plain.stdout, /precision@k/);
+
+    const gated = run(['compare', '--baseline', baseline, '--current', current, '--fail-on-drop']);
+    assert.equal(gated.status, 3);
+    assert.match(gated.stderr, /precision@k fell from/);
+
+    const tolerant = run(['compare', '--baseline', baseline, '--current', current, '--tolerance', '0.5', '--fail-on-drop']);
+    assert.equal(tolerant.status, 0, tolerant.stderr);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('compare refuses a file that is not a report', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'rag-evaluation-harness-compare-'));
+  const bad = path.join(directory, 'bad.json');
+  try {
+    await writeFile(bad, '{"hello":"world"}\n', 'utf8');
+    const result = run(['compare', '--baseline', bad, '--current', bad]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /has no retrieval/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

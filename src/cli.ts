@@ -6,6 +6,7 @@ import { loadCorpus } from './corpus/loader.js';
 import { createEmbedder, type EmbedderOptions } from './embeddings/index.js';
 import { loadDataset } from './eval/dataset.js';
 import { formatReport, runEvaluation } from './eval/runner.js';
+import { assertEvalReport, compareReports, formatComparison, formatRegressions } from './eval/compare.js';
 import { checkFloors, formatGateFailures, parseFloors, type MetricFloor } from './eval/gate.js';
 import { formatSweep, runSweep } from './eval/sweep.js';
 import { buildIndex } from './indexer.js';
@@ -20,6 +21,7 @@ Usage:
   rag-evaluation-harness ask "<question>" --index <file> [options]
   rag-evaluation-harness eval --corpus <dir> --dataset <file> [options]
   rag-evaluation-harness sweep --corpus <dir> --dataset <file> [options]
+  rag-evaluation-harness compare --baseline <file> --current <file> [options]
   rag-evaluation-harness serve --index <file> [options]
 
 Options:
@@ -35,6 +37,8 @@ Options:
   --answerer <name>     extractive (default) or openai (needs OPENAI_API_KEY).
   --port <n>            Port for serve (default 8080).
   --json [file]         Print JSON, or write the evaluation report to a file.
+  --tolerance <n>       With compare: treat a drop of this size or less as noise (default 0).
+  --fail-on-drop        With compare: exit 3 when a metric fell by more than the tolerance.
   --fail-under <spec>   Exit 3 unless the evaluation reaches the floors in <spec>, for example
                         precision=0.55,faithfulness=1. Metrics: precision, recall, mrr, ndcg,
                         faithfulness, citation, overlap, correct-abstention.
@@ -228,6 +232,39 @@ async function commandSweep(args: Args): Promise<void> {
   process.stdout.write(`${formatSweep(rows)}\n`);
 }
 
+async function readReport(file: string, name: string): Promise<ReturnType<typeof assertEvalReport>> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`could not read ${name} ${file}: ${(error as Error).message}`);
+  }
+  return assertEvalReport(parsed, name);
+}
+
+async function commandCompare(args: Args): Promise<void> {
+  const baselinePath = flagString(args, 'baseline');
+  const currentPath = flagString(args, 'current');
+  if (!baselinePath || !currentPath) throw new Error('compare needs --baseline and --current');
+  const tolerance = flagNumber(args, 'tolerance') ?? 0;
+  if (tolerance < 0) throw new Error('--tolerance must not be negative');
+
+  const baseline = await readReport(baselinePath, '--baseline');
+  const current = await readReport(currentPath, '--current');
+  const comparison = compareReports(baseline, current, tolerance);
+
+  if (args.flags.has('json')) {
+    process.stdout.write(`${JSON.stringify(comparison, null, 2)}\n`);
+  } else {
+    process.stdout.write(`${formatComparison(comparison, tolerance)}\n`);
+  }
+
+  if (args.flags.has('fail-on-drop') && comparison.regressions.length > 0) {
+    process.stderr.write(`${formatRegressions(comparison.regressions)}`);
+    process.exitCode = 3;
+  }
+}
+
 async function commandServe(args: Args): Promise<void> {
   const index = flagString(args, 'index') ?? '.rag/index.json';
   const store = await VectorStore.load(index);
@@ -264,6 +301,9 @@ async function main(): Promise<void> {
       break;
     case 'sweep':
       await commandSweep(args);
+      break;
+    case 'compare':
+      await commandCompare(args);
       break;
     case 'serve':
       await commandServe(args);

@@ -31,6 +31,8 @@ TypeScript on Node, no runtime dependencies.
   accuracy.
 - **Compare** configurations: `sweep` runs the same evaluation across a grid of k, MMR and chunk
   sizes and prints the numbers side by side, so a change is judged against the alternatives.
+- **Compare two runs**: `compare` reads two saved reports and prints the change per metric, and can
+  fail the build when something fell.
 - **Serve** the same pipeline over HTTP: `POST /query`, `POST /ingest`, `GET /health`. An ingest
   writes the index back to disk, and the response says whether it did.
 
@@ -52,6 +54,10 @@ node dist/src/cli.js eval --corpus data/corpus --dataset data/eval/questions.jso
 
 # score several configurations at once
 node dist/src/cli.js sweep --corpus data/corpus --dataset data/eval/questions.jsonl
+
+# keep a report, then compare a later run against it
+node dist/src/cli.js eval --corpus data/corpus --dataset data/eval/questions.jsonl --json baseline.json
+node dist/src/cli.js compare --baseline baseline.json --current later.json --fail-on-drop
 
 # serve it; POST /ingest adds documents and writes them back to the index file
 node dist/src/cli.js serve --index .rag/index.json --port 8080
@@ -122,6 +128,31 @@ waiting to be noticed. That is the difference between a number someone reads and
 regression someone notices. Floors are available for `precision`, `recall`, `mrr`, `ndcg`,
 `faithfulness`, `citation`, `overlap` and `correct-abstention`; an unknown metric is an error
 rather than a floor that silently checks nothing.
+
+## Comparing two runs
+
+A floor says whether a number is acceptable; it does not say what moved. `compare` reads two
+reports written by `eval --json <file>` and prints the change for every metric:
+
+```
+$ node dist/src/cli.js compare --baseline baseline.json --current later.json
+baseline: k=3 chunk=110
+current:  k=3 chunk=110
+
+metric               baseline  current   change
+precision@k          0.61      0.61      0.00
+recall@k             1.00      1.00      0.00
+mrr                  1.00      1.00      0.00
+ndcg@k               1.00      1.00      0.00
+faithfulness         1.00      1.00      0.00
+citation accuracy    1.00      1.00      0.00
+reference overlap    0.93      0.93      0.00
+correct abstention   1.00      1.00      0.00
+```
+
+`--fail-on-drop` exits 3 when a metric fell, naming each one and both values; `--tolerance` sets how
+large a drop counts as noise. Two reports over different question sets are refused rather than
+compared, because their numbers would move for a reason that has nothing to do with the change.
 
 The numbers move with the configuration, which is the reason for having them:
 
