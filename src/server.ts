@@ -117,7 +117,12 @@ export function createApp(options: AppOptions): Server {
           send(400, { error: 'documents[] with id, title and text is required' });
           return;
         }
-        const chunks = chunkDocuments(documents, options.chunkOptions ?? {});
+        let chunks;
+        try {
+          chunks = chunkDocuments(documents, options.chunkOptions ?? {});
+        } catch (error) {
+          throw new HttpError(400, (error as Error).message);
+        }
         const vectors = await options.embedder.embed(chunks.map(embeddingText));
         options.store.add(chunks, vectors);
         let persisted = false;

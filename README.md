@@ -15,7 +15,9 @@ TypeScript on Node, no runtime dependencies.
 ## What it does
 
 - **Ingest** Markdown or text files from a directory into sentence-aware chunks with stable ids
-  (`expenses#0`, `expenses#1`, ...).
+  (`expenses#0`, `expenses#1`, ...). Ids come from the file name, so two files that collapse to the
+  same id, such as `policy.md` and `policy.txt`, are refused rather than stored as one ambiguous set
+  of chunks.
 - **Embed** each chunk. The default embedder is a deterministic hashed bag of words with bigrams,
   so everything runs offline with no API key. OpenAI embeddings are available when a key is set.
 - **Retrieve** the top *k* chunks by cosine similarity, optionally re-ranked with maximal marginal

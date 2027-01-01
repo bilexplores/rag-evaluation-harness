@@ -106,7 +106,24 @@ export function chunkDocument(document: Document, options: ChunkOptions = {}): C
   return chunks;
 }
 
+/**
+ * Chunk ids are built from the document id, so two documents that share one would be
+ * indistinguishable in the results and in a citation. Fail loudly instead of storing both.
+ */
+export function assertUniqueDocumentIds(documents: Document[]): void {
+  const seen = new Set<string>();
+  for (const document of documents) {
+    if (seen.has(document.id)) {
+      throw new Error(
+        `duplicate document id "${document.id}": chunk ids are built from it, so two documents with the same id cannot be told apart in the results`,
+      );
+    }
+    seen.add(document.id);
+  }
+}
+
 export function chunkDocuments(documents: Document[], options: ChunkOptions = {}): Chunk[] {
+  assertUniqueDocumentIds(documents);
   return documents.flatMap((document) => chunkDocument(document, options));
 }
 

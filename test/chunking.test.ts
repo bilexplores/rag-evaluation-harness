@@ -68,3 +68,11 @@ test('sentence splitting keeps offsets that point at the text', () => {
   );
   for (const sentence of sentences) assert.equal(text.slice(sentence.start, sentence.end), sentence.text);
 });
+
+test('two documents with the same id are refused, because chunk ids would collide', () => {
+  const documents = [
+    { id: 'policy', title: 'Policy (markdown)', text: 'The policy is short.' },
+    { id: 'policy', title: 'Policy (text)', text: 'The policy is also short.' },
+  ];
+  assert.throws(() => chunkDocuments(documents), /duplicate document id "policy"/);
+});

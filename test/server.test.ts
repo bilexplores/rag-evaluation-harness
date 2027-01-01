@@ -149,3 +149,21 @@ test('a failed write is reported instead of claiming the ingest was saved', asyn
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('an ingest with two documents sharing an id is a 400, not a silent duplicate', async () => {
+  await withServer(async (base) => {
+    const response = await fetch(`${base}/ingest`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        documents: [
+          { id: 'same', title: 'First', text: 'The first document.' },
+          { id: 'same', title: 'Second', text: 'The second document.' },
+        ],
+      }),
+    });
+    assert.equal(response.status, 400);
+    const body = (await response.json()) as { error: string };
+    assert.match(body.error, /duplicate document id "same"/);
+  });
+});
