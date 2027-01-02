@@ -36,7 +36,9 @@ TypeScript on Node, no runtime dependencies.
 - **Compare two runs**: `compare` reads two saved reports and prints the change per metric, and can
   fail the build when something fell.
 - **Serve** the same pipeline over HTTP: `POST /query`, `POST /ingest`, `GET /health`. An ingest
-  writes the index back to disk, and the response says whether it did.
+  writes the index back to disk, and the response says whether it did. The server refuses to start
+  when the index's vectors do not match the embedder, rather than answering every query with an
+  error.
 
 ## Install and run
 

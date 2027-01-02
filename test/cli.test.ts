@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { VectorStore } from '../src/store/vector-store.js';
 import { CLI, CORPUS_DIR, DATASET } from './helpers.js';
 
 function run(args: string[]): { status: number | null; stdout: string; stderr: string } {
@@ -120,6 +121,24 @@ test('compare refuses a file that is not a report', async () => {
     const result = run(['compare', '--baseline', bad, '--current', bad]);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /has no retrieval/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('serve refuses an index whose vectors do not match the embedder', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'rag-evaluation-harness-serve-'));
+  const index = path.join(directory, 'index.json');
+  try {
+    const store = new VectorStore(8, 'hashing');
+    store.add(
+      [{ id: 'tiny#0', docId: 'tiny', docTitle: 'Tiny', index: 0, text: 'tiny document', start: 0, end: 13, wordCount: 2 }],
+      [[0, 0, 0, 0, 0, 0, 0, 0]],
+    );
+    await store.save(index);
+    const result = run(['serve', '--index', index, '--port', '0']);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /built with 8-dimensional vectors but hashing produces \d+/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -269,6 +269,11 @@ async function commandServe(args: Args): Promise<void> {
   const index = flagString(args, 'index') ?? '.rag/index.json';
   const store = await VectorStore.load(index);
   const embedder = embedderFrom(args);
+  if (embedder.dimensions !== store.dimensions) {
+    throw new Error(
+      `the index at ${index} was built with ${store.dimensions}-dimensional vectors but ${embedder.name} produces ${embedder.dimensions}`,
+    );
+  }
   const port = flagNumber(args, 'port') ?? 8080;
   const server = createApp({
     store,

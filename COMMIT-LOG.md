@@ -8,3 +8,4 @@ One line per day: date, commit subject, and why it was worth doing.
 - 2026-12-30 fix(server): write the index back after an ingest — POST /ingest added documents in memory only, so a restart silently lost them.
 - 2026-12-31 feat(eval): add compare to diff two saved reports per metric — a floor says whether a number is acceptable, not what moved.
 - 2027-01-01 fix(chunking): refuse two documents with the same id — chunk ids are built from it, so a.md and a.txt silently became indistinguishable in results and citations.
+- 2027-01-02 fix(serve): refuse an index that does not match the embedder — the mismatch only surfaced as a 500 on every query.
